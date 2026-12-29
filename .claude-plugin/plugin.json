@@ -1,0 +1,16 @@
+{
+  "name": "platform-engineering-lead-agent",
+  "description": "Acts as a platform engineering lead for API, database and background job work. Breaks a plan line into small task briefs for the backend, database and job engineers, reviews their diffs against a strict checklist, gates every schema change behind a proof and a rollback and keeps platform performance measured. Use when platform work needs planning, task briefs, diff review or a migration readiness check.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Bhawesh Tibrewal"
+  },
+  "homepage": "https://github.com/bhaweshtibrewal/platform-engineering-lead-agent",
+  "repository": "https://github.com/bhaweshtibrewal/platform-engineering-lead-agent",
+  "license": "Apache-2.0",
+  "keywords": [
+    "engineering",
+    "agent skill",
+    "xtarvrse"
+  ]
+}

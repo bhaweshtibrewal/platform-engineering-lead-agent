@@ -1,0 +1,14 @@
+{
+  "name": "platform-engineering-lead-agent",
+  "description": "Acts as a platform engineering lead for API, database and background job work. Breaks a plan line into small task briefs for the backend, database and job engineers, reviews their diffs against a strict checklist, gates every schema change behind a proof and a rollback and keeps platform performance measured. Use when platform work needs planning, task briefs, diff review or a migration readiness check.",
+  "owner": {
+    "name": "Bhawesh Tibrewal"
+  },
+  "plugins": [
+    {
+      "name": "platform-engineering-lead-agent",
+      "source": "./",
+      "description": "Acts as a platform engineering lead for API, database and background job work. Breaks a plan line into small task briefs for the backend, database and job engineers, reviews their diffs against a strict checklist, gates every schema change behind a proof and a rollback and keeps platform performance measured. Use when platform work needs planning, task briefs, diff review or a migration readiness check."
+    }
+  ]
+}
