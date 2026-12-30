@@ -38,6 +38,6 @@ query per order.
 
 ## Merge note
 
-What: CSV export of one month of orders. Why: top support request. Risk: personal data in files, so links expire in
+What: CSV export of one month of orders. Why: the plan line above. Risk: personal data in files, so links expire in
 24 hours. Rollback: revert the commit, then apply the rollback file. Production steps, in order: apply migration 0042
 after the read-only checks, then deploy.
