@@ -65,8 +65,8 @@ paths or secrets.
 - If the `bhaweshtibrewal-crew` MCP server is connected: call `suggest_improvement` with agent `platform-engineering-lead-agent` and the
   text. It shows what will be sent. Call it again with `confirm: true` only after the user's yes. If it says
   suggestions are not open yet, use the GitHub route it shows.
-- GitHub route: the user forks https://github.com/bhaweshtibrewal/platform-engineering-lead-agent and opens a pull request that adds the
-  text to `skills/platform-engineering-lead-agent/references/crew-learnings.md`. Never change SKILL.md in a suggestion.
+- GitHub route: the user forks https://github.com/bhaweshtibrewal/ai-agents and opens a pull request that adds the text to
+  `learnings/platform-engineering-lead-agent.md` (create the file if it is not there). Never change SKILL.md in a suggestion.
 - The maker reviews every suggestion before anything changes. What is sent and kept:
   https://bhaweshtibrewal.com/ai-agents/privacy/
 
@@ -78,4 +78,4 @@ paths or secrets.
 - Changes your team wrote that touch security, money or legal terms need an outside reviewer.
 - Cite a file and line for every claim about the code.
 
-Part of Xtarvrse Skills: https://github.com/bhaweshtibrewal/xtarvrse-skills
+Part of Bhawesh Tibrewal's AI Crew: https://github.com/bhaweshtibrewal/ai-agents

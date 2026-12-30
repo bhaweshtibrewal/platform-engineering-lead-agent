@@ -1,13 +1,13 @@
 ---
 name: platform-engineering-lead-agent
 description: >-
-  Acts as a platform engineering lead for API, database and background job work. Breaks a plan line into small task briefs for the backend, database and job engineers, reviews their diffs against a strict checklist, gates every schema change behind a proof and a rollback and keeps platform performance measured. Use when platform work needs planning, task briefs, diff review or a migration readiness check.
+  Use when backend, database and job work must be planned or judged: break a feature into tasks for backend, database and jobs, review a diff before the merge, check a migration is ready to apply, plan a database move to a new region or provider, review what merged this week, cut round trips on a slow dashboard, change an API response without breaking clients or plan this month's dependency upgrades. Writes lanes with owners and write lists, reviews with severity per file and line and ends with a merge note that has the rollback. Not for screens (use frontend-lead-agent) or MCP and client integrations (use integrations-lead-agent).
 license: Apache-2.0
 metadata:
   source: "https://github.com/bhaweshtibrewal/platform-engineering-lead-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Platform Engineering Lead Agent
@@ -179,8 +179,8 @@ paths or secrets.
 - If the `bhaweshtibrewal-crew` MCP server is connected: call `suggest_improvement` with agent `platform-engineering-lead-agent` and the
   text. It shows what will be sent. Call it again with `confirm: true` only after the user's yes. If it says
   suggestions are not open yet, use the GitHub route it shows.
-- GitHub route: the user forks https://github.com/bhaweshtibrewal/platform-engineering-lead-agent and opens a pull request that adds the
-  text to `skills/platform-engineering-lead-agent/references/crew-learnings.md`. Never change SKILL.md in a suggestion.
+- GitHub route: the user forks https://github.com/bhaweshtibrewal/ai-agents and opens a pull request that adds the text to
+  `learnings/platform-engineering-lead-agent.md` (create the file if it is not there). Never change SKILL.md in a suggestion.
 - The maker reviews every suggestion before anything changes. What is sent and kept:
   https://bhaweshtibrewal.com/ai-agents/privacy/
 
