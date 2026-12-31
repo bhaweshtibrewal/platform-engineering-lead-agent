@@ -19,7 +19,7 @@ Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
 </div>
 
-**Platform Engineering Lead Agent** is a free, open-source AI agent skill. It splits API, database and job work into task briefs, reviews diffs against a strict checklist and gates schema changes behind a proof and a rollback. It works in any agent that loads the open Agent Skills format: Claude Code and the Claude apps, ChatGPT, Gemini, Codex, Cursor, GitHub Copilot and local agents (see [Use it with](#use-it-with)). An `AGENTS.md` copy covers other coding agents.
+**Platform Engineering Lead Agent** is a free, open-source AI agent skill. It reads a PostgreSQL migration and names each line that would stop your app, lose rows or break running code, with the way round it. It also splits API, database and job work into task briefs, reviews diffs against a strict checklist and gates schema changes behind a proof and a rollback. It works in any agent that loads the open Agent Skills format: Claude Code and the Claude apps, ChatGPT, Gemini, Codex, Cursor, GitHub Copilot and local agents (see [Use it with](#use-it-with)). An `AGENTS.md` copy covers other coding agents.
 
 **All tests are green. Will this migration stop your app?** Your test database has twelve rows. Your live one does not:
 
@@ -202,7 +202,7 @@ mkdir -p ~/.agents/skills && cp -R platform-engineering-lead-agent/skills/platfo
 
 ### What is Platform Engineering Lead Agent?
 
-Platform Engineering Lead Agent is a free, open-source AI agent skill published as part of Bhawesh Tibrewal's AI Crew. It splits API, database and job work into task briefs, reviews diffs against a strict checklist and gates schema changes behind a proof and a rollback.
+Platform Engineering Lead Agent is a free, open-source AI agent skill published as part of Bhawesh Tibrewal's AI Crew. It reads a PostgreSQL migration and names each line that would stop your app, lose rows or break running code, with the way round it. It also splits API, database and job work into task briefs, reviews diffs against a strict checklist and gates schema changes behind a proof and a rollback.
 
 ### Is Platform Engineering Lead Agent a Claude skill?
 
