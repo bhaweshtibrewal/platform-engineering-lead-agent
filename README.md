@@ -11,7 +11,7 @@
 
 Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
-<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-licence-dark.svg"><img src="assets/badge-licence-light.svg" alt="Licence: APACHE-2.0" height="30"></picture></a> <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-version-dark.svg"><img src="assets/badge-version-light.svg" alt="Version: 0.4.0" height="30"></picture></a> <a href="https://www.npmjs.com/package/bhaweshtibrewal-crew"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-mcp-dark.svg"><img src="assets/badge-mcp-light.svg" alt="Mcp: ON NPM" height="30"></picture></a> <a href="https://bhaweshtibrewal.com/ai-agents/platform-engineering-lead-agent/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-site-dark.svg"><img src="assets/badge-site-light.svg" alt="Website of the crew" height="30"></picture></a>
+<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-licence-dark.svg"><img src="assets/badge-licence-light.svg" alt="Licence: APACHE-2.0" height="30"></picture></a> <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-version-dark.svg"><img src="assets/badge-version-light.svg" alt="Version: 0.5.0" height="30"></picture></a> <a href="https://www.npmjs.com/package/bhaweshtibrewal-crew"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-mcp-dark.svg"><img src="assets/badge-mcp-light.svg" alt="Mcp: ON NPM" height="30"></picture></a> <a href="https://bhaweshtibrewal.com/ai-agents/platform-engineering-lead-agent/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-site-dark.svg"><img src="assets/badge-site-light.svg" alt="Website of the crew" height="30"></picture></a>
 
 <h3><a href="#quick-install">Install</a> &nbsp;·&nbsp; <a href="https://github.com/bhaweshtibrewal/ai-agents">The whole AI crew</a></h3>
 
@@ -20,6 +20,21 @@ Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 </div>
 
 **Platform Engineering Lead Agent** is a free, open-source AI agent skill. It splits API, database and job work into task briefs, reviews diffs against a strict checklist and gates schema changes behind a proof and a rollback. It works in any agent that loads the open Agent Skills format: Claude Code and the Claude apps, ChatGPT, Gemini, Codex, Cursor, GitHub Copilot and local agents (see [Use it with](#use-it-with)). An `AGENTS.md` copy covers other coding agents.
+
+**All tests are green. Will this migration stop your app?** Your test database has twelve rows. Your live one does not:
+
+```text
+$ python3 scripts/migration_risk.py scripts/sample/031_orders.sql
+  line 2: STOPS READS AND WRITES
+    every row of orders is written again, because public_id gets its own value per row.
+    Instead: Add the column without a default, set the default for new rows, fill the old rows in batches.
+  line 8: BREAKS RUNNING CODE
+    code that is running now still asks for the old name in customers.
+```
+
+Shortened. With `--sheet` it prints the apply sheet: what to look at first, the command with a timeout, what to check after and the way
+back. It reads files only and never connects to a database. PostgreSQL only. It does not see table sizes or what is inside functions.
+Run it inside `skills/platform-engineering-lead-agent/`.
 
 ## What it does
 
@@ -52,24 +67,18 @@ A performance change states where it was measured and how often it was repeated.
 <details>
 <summary><b>Everything it does, in full</b></summary>
 
-The skill walks your agent through leading platform work:
+The Platform Engineering Lead agent looks after what people do not see: the database, the API and the jobs.
 
-1. Read the code and write what is true today, with file references.
-2. Split a plan line into tasks for backend, database and runtime engineers, with non-overlapping files.
-3. Write short task briefs with a done-when, tests and the review each needs.
-4. Gate every migration: proof, rollback, apply sheet, independent review.
-5. Review each diff with the platform checklist on top of the general code review, using Critical, Major and Minor.
-6. Route security, money and data changes to an independent reviewer.
-7. Keep API changes additive or versioned, with a deprecation notice.
-8. Measure performance work with a named metric, a before number and a budget.
-9. Offer for merge with a note of the production steps a human must run.
-10. Run a short weekly review of merged work and a monthly dependency upgrade lane.
-11. **Ports and renames.** Ports follow one reference with generated conformance cases; renames change visible words
-    only.
-12. **Self-setup.** On first use it reads `.crew/profile.md` and `.crew/platform-engineering-lead-agent.md`, detects
-    what it can and asks at most 5 questions with defaults (never a secret, never over your edits).
+1. **Migration check.** A script names what stops reads or writes, what is lost for good and what breaks running code.
+2. **Apply sheet.** Look first, back up, run with a timeout, check after, way back.
+3. **The same goal in safe steps.** Add now, fill in batches, tighten later.
+4. **Diff review.** Access, data, failure, jobs and secrets, by file and line.
+5. **A feature in five steps.** Schema, route, job, test and switch, with what is true today.
+6. **API changes that break nobody.** The new field beside the old one and a date for the old one.
+7. **Speed work with numbers.** One metric, before and after, made the same way.
+8. **Database moves and monthly upgrades.** With gates and a way back.
 
-It writes a plan, briefs, review notes and merge notes. It never applies, deploys or pushes.
+It prepares each production step and never runs it.
 
 </details>
 
@@ -102,30 +111,30 @@ Setup lines for other clients are in the [MCP server README](https://github.com/
 
 ## First run
 
-Install it and ask for a task. The first time, it looks for `.crew/profile.md` (facts every crew member shares) and
-`.crew/platform-engineering-lead-agent.md` (this role's answers). If they are missing it detects what it can from your
-project, asks at most 5 short questions with a default for each and shows what it will save before saving it. Say
-"skip" to use the defaults and get the task done now, or "reconfigure" later to change the answers. It never stores a
-secret (only the name of an environment variable) and never overwrites a line you edited.
+You get a first result from what you paste, before any question. Then the skill reads `.crew/profile.md` (shared by
+every crew member) and `.crew/platform-engineering-lead-agent.md` if they exist, asks at most 3 short questions with
+defaults and offers to save the answers. They are how large the biggest tables are, when the fewest people use the app
+and who runs production steps. Skip any question, or say "reconfigure" later. No secrets are stored, only environment
+variable names.
 
 ## How it works
 
-1. The skill is one folder: `skills/platform-engineering-lead-agent/SKILL.md` plus 5 reference files that load only when a step needs them.
+1. The skill is one folder: `skills/platform-engineering-lead-agent/SKILL.md` plus 6 reference files that load only when a step needs them.
 2. The agent loads it when a request matches the skill's description, or when it is asked for by name.
 3. It follows the written workflow step by step and asks only for what is missing.
-4. The skill is plain Markdown: no binary, no background process and no account.
+4. The skill is Markdown and one small Python script (standard library, no network): no binary, no background process and no account.
 
 ## Rules it follows
 
 From `SKILL.md`, word for word:
 
-- Work in short, plain sentences.
-- Ask only what you need. If the user gave enough, go ahead and say what you assumed.
-- Never invent facts, numbers or quotes.
-- Production belongs to a human. Do not apply migrations, query live data, edit environment variables or push.
-  Get the step ready and proven, then pass the exact command to whoever owns production.
-- A change your team wrote that touches security, money or legal terms needs a second reviewer from outside the team.
-- Every claim about the code cites a file and line.
+- Every claim about the code has a file and a line.
+- A migration without a way back that somebody ran once is not ready, whatever the deadline.
+- Dropped or overwritten rows have no way back except a backup that was restored once.
+- The id of the customer comes from the session, never from the request.
+- When a permission lookup fails, the answer is no.
+- A job may run twice. It must charge, send or create once.
+- Never apply a migration, read live data, change a setting or push. Give the exact command to the owner.
 
 </details>
 
@@ -272,10 +281,12 @@ Installer commands change between versions. If one fails, check it against your 
 ```text
 skills/platform-engineering-lead-agent/SKILL.md          the workflow (Agent Skills format)
 skills/platform-engineering-lead-agent/references/diff-review-checklist.md   reference
+skills/platform-engineering-lead-agent/scripts/   the script the skill runs, with sample data beside it
 skills/platform-engineering-lead-agent/references/migration-gate.md   reference
 skills/platform-engineering-lead-agent/references/task-brief-template.md   reference
 skills/platform-engineering-lead-agent/references/ports-and-renames.md   reference
 AGENTS.md                         the same workflow for other agents
+tests/                            plain-assert tests (python3 tests/run_all.py)
 tools/check_repo.py               lint: leaks, ids, contact details, house style
 .claude-plugin/plugin.json        plugin manifest
 .claude-plugin/marketplace.json   single-plugin marketplace
@@ -292,6 +303,7 @@ CITATION.cff                      how to cite this repo
 ```bash
 export CHECK_BANNED_WORDS=path/to/banned-words.txt   # your own private list, one word per line, never committed
 python3 tools/check_repo.py --generic   # --generic: the video-study checks (post ids, view counts, captions) are off
+python3 tests/run_all.py   # the tests: standard library only, no network
 gitleaks detect --source .
 pip install skills-ref && agentskills validate skills/platform-engineering-lead-agent   # the skills-ref package installs agentskills
 ```

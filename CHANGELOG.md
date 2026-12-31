@@ -2,6 +2,15 @@
 
 All notable changes to Platform Engineering Lead are listed here. Versions follow semantic versioning.
 
+## v0.5.0
+
+- New: `scripts/migration_risk.py` reads a PostgreSQL migration and names each statement that stops reads or writes, loses rows, fails
+  on a filled table or breaks running code, with the way round it. `--sheet` prints the apply sheet.
+- New: a test checks its rules about rewritten tables against a real Postgres.
+- New: the worked example takes one risky migration apart and shows the safe version.
+- Changed: a founder with a coding agent is the default. Lanes and briefs are for more than one builder.
+- `SKILL.md` is shorter and gives a first result before it asks anything.
+
 ## v0.4.0
 
 - The worked example is corrected: what it says now follows from its own numbers and sources.
