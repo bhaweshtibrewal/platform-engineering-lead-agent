@@ -7,7 +7,7 @@ metadata:
   source: "https://github.com/bhaweshtibrewal/platform-engineering-lead-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.5.0"
+  version: "0.5.1"
 ---
 
 # Platform Engineering Lead Agent

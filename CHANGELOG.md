@@ -2,6 +2,12 @@
 
 All notable changes to Platform Engineering Lead are listed here. Versions follow semantic versioning.
 
+## v0.5.1
+
+- The page has a new title: "Platform Engineering Lead: see what a backend change breaks before you run it". What it runs in stands in the first line under it.
+- New part "Make this agent better": how to report a wrong answer or change the text in the browser, without a terminal.
+- `tools/check_repo.py` is the crew's current copy.
+
 ## v0.5.0
 
 - New: `scripts/migration_risk.py` reads a PostgreSQL migration and names each statement that stops reads or writes, loses rows, fails
