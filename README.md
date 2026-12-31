@@ -2,12 +2,12 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.png">
-  <img src="assets/header-light.png" alt="Platform Engineering Lead Agent: Break platform work into briefs and review every diff. A free, open-source AI agent by Bhawesh Tibrewal." width="100%">
+  <img src="assets/header-light.png" alt="Platform Engineering Lead Agent: Find the line in a database migration that would stop your app, before you run it. A free, open-source AI agent by Bhawesh Tibrewal." width="100%">
 </picture>
 
 # Platform Engineering Lead Agent: AI agent skill
 
-<h3>Plan a backend feature in lanes and see every review finding by file and line.</h3>
+<h3>Find the line in a database migration that would stop your app, before you run it.</h3>
 
 Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
@@ -15,7 +15,7 @@ Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
 <h3><a href="#quick-install">Install</a> &nbsp;·&nbsp; <a href="https://github.com/bhaweshtibrewal/ai-agents">The whole AI crew</a></h3>
 
-<p><picture><source media="(max-width: 600px)" srcset="assets/demo-phone.svg"><img src="assets/demo.svg" alt="From the worked example: three review findings on one file with severity, then the fix round that clears them." width="100%"></picture></p>
+<p><picture><source media="(max-width: 600px)" srcset="assets/demo-phone.svg"><img src="assets/demo.svg" alt="A captured run of migration_risk.py on an invented migration: the first three of five findings, each with what it stops and what to do instead." width="100%"></picture></p>
 
 </div>
 
@@ -38,9 +38,17 @@ Run it inside `skills/platform-engineering-lead-agent/`.
 
 ## What it does
 
+<h3>The same goal, the safe way</h3>
+
+<img align="right" src="assets/row-1.svg" alt="The same goal, the safe way: a captured run" width="470">
+
+The worked example splits the risky file in three. This is the check on the first one.
+
+<br clear="all">
+
 <h3>What is true today, with the line</h3>
 
-<img align="right" src="assets/row-1.svg" alt="What is true today, with the line: quoted from the worked example" width="470">
+<img align="right" src="assets/row-2.svg" alt="What is true today, with the line: quoted from the worked example" width="470">
 
 The plan starts from facts in the code and names what it does not know yet.
 
@@ -48,17 +56,9 @@ The plan starts from facts in the code and names what it does not know yet.
 
 <h3>A change you can undo</h3>
 
-<img align="right" src="assets/row-2.svg" alt="A change you can undo: quoted from the worked example" width="470">
+<img align="right" src="assets/row-3.svg" alt="A change you can undo: quoted from the worked example" width="470">
 
 The merge note gives the risk and the rollback and the order of production steps.
-
-<br clear="all">
-
-<h3>Speed claims show the method</h3>
-
-<img align="right" src="assets/row-3.svg" alt="Speed claims show the method: quoted from the worked example" width="470">
-
-A performance change states where it was measured and how often it was repeated.
 
 <br clear="all">
 
@@ -79,6 +79,21 @@ The Platform Engineering Lead agent looks after what people do not see: the data
 8. **Database moves and monthly upgrades.** With gates and a way back.
 
 It prepares each production step and never runs it.
+
+</details>
+
+<details>
+<summary><b>Repeat the runs on this page</b></summary>
+
+Every terminal on this page is a captured run of the files in this repo. Nothing in it was edited, long lines are only
+wrapped. To repeat them:
+
+```bash
+git clone https://github.com/bhaweshtibrewal/platform-engineering-lead-agent
+cd platform-engineering-lead-agent/skills/platform-engineering-lead-agent
+python3 scripts/migration_risk.py scripts/sample/031_orders.sql | head -10
+python3 scripts/migration_risk.py scripts/sample/031_orders_safe.sql
+```
 
 </details>
 
