@@ -1,7 +1,7 @@
 {
   "name": "platform-engineering-lead-agent",
   "description": "Use when backend, database and job work must be planned or judged: check a migration is ready to apply, what it locks, what it breaks and what cannot be undone, break a feature into tasks for backend, database and jobs, review a diff before the merge, plan a database move to a new region or provider, review what merged this week, cut round trips on a slow dashboard, change an API response without breaking clients or plan this month's dependency upgrades. Has a script that reads a PostgreSQL migration, names each statement that stops reads or writes and prints an apply sheet. Not for screens (use frontend-lead-agent) or MCP and client integrations (use integrations-lead-agent).",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "author": {
     "name": "Bhawesh Tibrewal"
   },

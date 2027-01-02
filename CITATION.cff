@@ -2,15 +2,15 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata below."
 type: software
 title: "Platform Engineering Lead Agent"
-abstract: "Platform Engineering Lead Agent: AI platform engineering lead. It splits API, database and job work into task briefs, reviews diffs against a strict checklist and gates schema changes behind a proof and a rollback. Works in Claude Code and any agent that reads AGENTS.md. Free and open source under Apache-2.0."
+abstract: "Platform Engineering Lead Agent: AI platform engineering lead. It splits API, database and job work into task briefs, reviews diffs against a strict checklist and gates schema changes behind a proof and a rollback. Works in any AI assistant or agent that loads Agent Skills or reads AGENTS.md. Free and open source under Apache-2.0."
 authors:
   - given-names: "Bhawesh"
     family-names: "Tibrewal"
 repository-code: "https://github.com/bhaweshtibrewal/platform-engineering-lead-agent"
 url: "https://github.com/bhaweshtibrewal/ai-agents"
 license: Apache-2.0
-version: "0.5.1"
-date-released: 2027-01-01
+version: "0.5.2"
+date-released: 2027-01-02
 keywords:
   - "AI platform engineering lead"
   - "backend task briefs"
@@ -18,12 +18,7 @@ keywords:
   - "database migration review"
   - "schema change rollback"
   - "API performance"
-  - "Claude Code skill for backend teams"
+  - "AI agent skill for backend teams"
   - "AI agent skill"
   - "Agent Skills format"
-  - "Claude skill"
-  - "Claude Code skill"
-  - "ChatGPT skill"
-  - "Gemini skill"
-  - "Codex skill"
   - "AGENTS.md"

@@ -1,5 +1,5 @@
 {
-  "description": "Platform Engineering Lead Agent: a free, open-source AI agent skill for Claude, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot. It breaks a plan line into small task briefs for the backend, database and job engineers, reviews their diffs against a strict checklist. Apache-2.0.",
+  "description": "Platform Engineering Lead Agent: a free, open-source AI agent skill for any AI assistant or agent. It breaks a plan line into small task briefs for the backend, database and job engineers, reviews their diffs against a strict checklist. Apache-2.0.",
   "homepage": "https://bhaweshtibrewal.com/ai-agents/platform-engineering-lead-agent/",
   "topics": [
     "platform-engineering",
@@ -12,16 +12,13 @@
     "postgres",
     "background-jobs",
     "agent-skills",
-    "claude-skills",
-    "claude-code-skill",
     "open-source",
-    "codex-skills",
-    "chatgpt-skills",
-    "gemini-skills",
-    "cursor-skills",
-    "copilot-skills",
     "ai-agent-skills",
-    "xtarvrse"
+    "xtarvrse",
+    "ai-assistant",
+    "agent-skill",
+    "skill-md",
+    "ai-coding-agent"
   ],
   "social_preview": "assets/social-preview.png"
 }
