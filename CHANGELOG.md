@@ -2,6 +2,14 @@
 
 All notable changes to Platform Engineering Lead are listed here. Versions follow semantic versioning.
 
+## v0.5.4
+
+Fixes to `migration_risk.py`. Run it again on migrations that use `CREATE TABLE IF NOT EXISTS`.
+
+- Fixed: a table made with `IF NOT EXISTS` counted as new and empty, so a risky `ALTER TABLE`, `UPDATE` or `DELETE` on it was not reported. Such a table may be there already with rows. The finding is shown now and names the line that creates the table.
+- An index on such a table is the usual first migration. It is said in one line per file and does not change the exit code.
+- A table that the same run drops or renames before still counts as new.
+
 ## v0.5.3
 
 - An UPDATE or DELETE whose only WHERE sits inside a subquery now counts as touching every row. So does `WHERE true`. Before, both passed without a finding.

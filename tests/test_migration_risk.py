@@ -212,3 +212,43 @@ def test_no_form_of_concurrently_runs_in_a_transaction():
         assert mr.FAILS in run(f"begin; {sql}; commit;")[1], sql
         code, out = run(sql + ";")
         assert code == 0 and "0 findings" in out, (sql, out)
+
+
+def test_a_table_made_only_if_not_exists_may_be_there_already():
+    made = "set lock_timeout = '3s'; create table if not exists public.t (id int);\n"
+    for sql, want in (("alter table t add column x text not null", mr.FAILS), ("alter table only public.t add x bigserial", mr.STOP_ALL), ('alter table "t" drop column id', mr.GONE),
+                      ("delete from t", mr.GONE), ("update t set id = 1", mr.STOP_WRITES)):
+        code, out = run(made + sql)
+        assert code == 1 and f"line 2: {want}" in out and "Line 1 creates" in out and "may be there already" in out, out
+    for sql in ("alter table t add column x int", "alter table t enable row level security", "update t set id = 1 where id = 2"):
+        code, out = run(made + sql)
+        assert code == 0 and "0 findings" in out, out
+
+
+def test_a_table_of_an_earlier_file_may_be_there_too():
+    with tempfile.TemporaryDirectory() as t:
+        for n, sql in (("1.sql", "create table if not exists t (id int);"), ("2.sql", "create index i on t (id);\nalter table t drop column a;")):
+            pathlib.Path(t, n).write_text(sql)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = mr.main([str(pathlib.Path(t, n)) for n in ("1.sql", "2.sql")])
+    out = buf.getvalue()
+    assert code == 1 and "1 findings" in out and "1.sql line 1 creates t only IF NOT EXISTS" in out and "Not counted: if t is there" in out, out
+
+
+def test_indexes_of_such_a_table_are_said_once_and_not_counted():
+    code, out = run("create table if not exists t (id int); create index i on t (id); create index if not exists j on t (id);", "--sheet")
+    assert code == 0 and "0 findings" in out and out.count("Not counted: if t is there already") == 1 and "building 2 indexes" in out, out
+    assert "to_regclass('t')" in out and "'t'::regclass" not in out, out  # a table that is not there must not stop the sheet
+    code, out = run("create table if not exists t (id int); begin; create index concurrently i on t (id); commit")
+    assert code == 1 and "may be there already" not in out and "Not counted" not in out, out
+
+
+def test_a_table_that_was_surely_not_there_is_new():
+    later = "create table if not exists t (id int);\nalter table t add column x bigserial"
+    assert run("create table t (a int);\n" + later)[0] == 0
+    assert "STOPS READS" not in run("drop table if exists public.t;\n" + later)[1]
+    assert "STOPS READS" not in run("alter table t rename to t_old;\n" + later)[1]
+    for other in ("drop table if exists u;\n", "drop schema t;\n"):
+        assert "STOPS READS" in run(other + later)[1]
+    assert "Not counted" not in run("create table if not exists t (a int); drop table t; create table t (a int); create index i on t (a)")[1]

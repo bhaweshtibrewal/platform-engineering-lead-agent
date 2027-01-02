@@ -125,6 +125,10 @@ def every_row(s: str) -> bool:
     return not where or bool(re.match(r" ?(?:TRUE|1 ?= ?1) ?(?:RETURNING\b|$)", where[1], re.I))
 
 
+def key(n: str) -> str:
+    return n.replace('"', "").lower().removeprefix("public.")
+
+
 def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
     """Findings (what, why, safer way, table) for one statement, and whether this script knows the statement."""
     bare = re.sub(r"'(?:[^']|'')*'", "''", stmt)
@@ -132,14 +136,14 @@ def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
     u = s.upper()
     f: list[tuple] = []
 
-    def key(n):
-        return n.replace('"', "").lower().removeprefix("public.")
-
     def listed(names):
         return [n[1] for x in parts(names) if (n := re.match(rf"(?:ONLY )?{NAME}", x, re.I))]
 
-    if m := re.match(rf"CREATE (?:UNLOGGED )?TABLE (?:IF NOT EXISTS )?{NAME}", s, re.I):
-        new.add(key(m[1]))
+    if m := re.match(rf"CREATE (?:UNLOGGED )?TABLE (IF NOT EXISTS )?{NAME}", s, re.I):
+        if m[1] and key(m[2]) not in new and key(m[2]) not in state["gone"]:
+            state["maybe"].setdefault(key(m[2]), state["line"])  # it may be there already, with rows
+        else:
+            new.add(key(m[2]))
         return f, True
     if re.match(r"(?:BEGIN|START TRANSACTION)\b", u):
         state["open"] = True
@@ -160,11 +164,15 @@ def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
             state["touched"].append(t)
         if m[1] and state["open"]:
             f.append((FAILS, "CREATE INDEX CONCURRENTLY cannot run inside a transaction", "Put it in a file of its own with no BEGIN. Many migration tools add BEGIN: look for their switch.", t))
+        elif not m[1] and key(t) in state["maybe"] and key(t) not in new:
+            state["index"].append(t)  # the usual first migration. Said once per file, not counted
         elif not m[1] and key(t) not in new:
             f.append((STOP_WRITES, f"building the index on {t} blocks every insert and update until it is ready", "CREATE INDEX CONCURRENTLY, in a file of its own outside a transaction.", t))
         return f, True
     if m := re.match(rf"DROP (TABLE|SCHEMA|MATERIALIZED VIEW) (?:IF EXISTS )?(?={NAME})(.*)", s, re.I):
         for n in listed(m[3]) if m[1].upper() != "MATERIALIZED VIEW" else []:
+            if m[1].upper() == "TABLE":
+                state["gone"].add(key(n))
             f.append((GONE, f"{n} and its rows are gone. A rollback file brings back the shape, not the rows", "Rename it, wait two weeks, then drop it after a backup you have restored once.", n))
         return f, True
     if m := re.match(rf"TRUNCATE (?:TABLE )?(?=(?:ONLY )?{NAME})(.*)", s, re.I):
@@ -196,6 +204,8 @@ def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
             A = a.upper()
             state["strong"] = True
             if r := re.match(rf"RENAME (?:COLUMN )?(?:{NAME} )?TO", a, re.I):
+                if A.startswith("RENAME TO"):
+                    state["gone"].add(key(t))
                 if not A.startswith("RENAME CONSTRAINT"):
                     f.append((BREAKS, f"code that is running now still asks for the old name in {t}", "Add the new column, write both, copy, switch the code, drop the old one later.", t))
             elif A.startswith("RENAME CONSTRAINT"):
@@ -251,10 +261,10 @@ def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
     return f, bool(easy)
 
 
-def sheet(path: str, tables: list[str], found: list[tuple], outside: bool) -> str:
-    lit = [t.replace("'", "''") for t in tables]
+def sheet(path: str, tables: list[str], found: list[tuple], outside: bool, maybe=()) -> str:
+    lit = [(f"to_regclass('{q}')" if key(t) in maybe else f"'{q}'", f"to_regclass('{q}')" if key(t) in maybe else f"'{q}'::regclass") for t in tables for q in [t.replace("'", "''")]]
     out = ["", "APPLY SHEET", "1. Look first. These only read:"]
-    out += [f"   select pg_size_pretty(pg_total_relation_size('{t}')), (select reltuples::bigint from pg_class where oid = '{t}'::regclass);" for t in lit] or ["   (no table that exists already is touched)"]
+    out += [f"   select pg_size_pretty(pg_total_relation_size({t})), (select reltuples::bigint from pg_class where oid = {oid});" for t, oid in lit] or ["   (no table that exists already is touched)"]
     out += ["   select pid, now() - xact_start as open_for, left(query, 60) from pg_stat_activity where xact_start < now() - interval '1 minute';",
             "   Expect no row in the last one. An old open transaction makes your ALTER wait, and everybody else behind it.",
             "2. A backup you have restored once. Write its time here: ______",
@@ -271,7 +281,7 @@ def main(argv=None) -> int:
     ap.add_argument("files", nargs="+", help="PostgreSQL migration files, in the order they run")
     ap.add_argument("--sheet", action="store_true", help="also print the apply sheet")
     a = ap.parse_args(argv)
-    worst, new = 0, set()
+    worst, new, gone, maybe = 0, set(), set(), {}  # over all files of this run
     for name in a.files:
         p = Path(name)
         try:
@@ -288,11 +298,14 @@ def main(argv=None) -> int:
             print(f"NOTHING CHECKED in {name}: {e}")
             worst = 2
             continue
-        state = {"open": False, "timeout": False, "strong": False, "not_valid": set(), "touched": []}
+        state = {"open": False, "timeout": False, "strong": False, "not_valid": set(), "touched": [], "gone": gone, "maybe": maybe, "index": [], "line": ""}
         found, unknown, tables = [], [], []
         for line, s in todo:
+            state["line"] = (name, line)
             f, known = look(s, new, state)
-            found += [(w, line, why, way, t) for w, why, way, t in f]
+            for w, why, way, t in f:
+                made = state["maybe"].get(key(t))
+                found.append((w, line, why + (f". {'Line' if made[0] == name else made[0] + ' line'} {made[1]} creates {t} only IF NOT EXISTS, so it may be there already with rows" if made and "CONCURRENTLY cannot" not in why else ""), way, t))
             tables += [t for *_, t in f if t and t not in tables]
             if not known:
                 unknown.append((line, " ".join(s.split())[:50]))
@@ -303,11 +316,13 @@ def main(argv=None) -> int:
             print("  No lock_timeout in this file. One long report can make it wait, and every visitor behind it. Start with: set lock_timeout = '3s';")
         if not found and not unknown:
             print("  That covers locks and lost rows. It does not say the migration does what you want.")
+        if state["index"]:
+            print(f"  Not counted: if {', '.join(dict.fromkeys(state['index']))} {'is' if len(set(state['index'])) == 1 else 'are'} there already (IF NOT EXISTS), building {len(state['index'])} index{'' if len(state['index']) == 1 else 'es'} here stops writes until ready.")
         for line, s in unknown:
             print(f"  NOT JUDGED line {line}: {s}")
         if a.sheet:
             tables = list(dict.fromkeys(tables + state["touched"]))
-            print(sheet(name, tables, found, any("CONCURRENTLY" in s.upper() for _, s in todo)))
+            print(sheet(name, tables, found, any("CONCURRENTLY" in s.upper() for _, s in todo), state["maybe"]))
         if found or unknown:
             worst = max(worst, 1)
     return worst
