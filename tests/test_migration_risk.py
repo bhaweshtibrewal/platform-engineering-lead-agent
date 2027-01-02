@@ -136,3 +136,79 @@ def test_a_real_postgres_agrees_on_what_is_written_again():
             assert sql("alter table a add column z text not null")[0] != 0
         finally:
             subprocess.run([str(b / "pg_ctl"), "-D", f"{t}/d", "-m", "immediate", "stop"], **quiet)
+
+
+def test_every_table_in_a_list_is_named():
+    for sql in ("drop table if exists a, public.b cascade", "truncate only a, public.b restart identity", "drop schema a, public.b"):
+        code, out = run(sql + ";")
+        assert code == 1 and out.count("    a and its rows") + out.count("every row of a is") == 1 and out.count("public.b and its rows") + out.count("every row of public.b is") == 1, (sql, out)
+
+
+def test_a_where_inside_brackets_does_not_limit_the_rows():
+    for sql, want in (("update a set x = (select sum(y) from b where b.id = a.id)", mr.STOP_WRITES), ("delete from a using (select id from b where x = 1) q", mr.GONE),
+                      ("update a set x = 1 where true", mr.STOP_WRITES), ("delete from a where 1 = 1", mr.GONE)):
+        code, out = run(sql + ";")
+        assert code == 1 and want in out, (sql, out)
+    for sql in ("update a set x = (select sum(y) from b) where a.id in (select id from c)", "delete from a where true and id < 5", "update a set x = ')' where id = 1", 'update a set "(" = 1 where id = 1'):
+        code, out = run(sql + ";")
+        assert code == 0 and "0 findings" in out, (sql, out)
+
+
+def test_a_check_on_a_new_column_reads_every_row():
+    for sql in ("alter table a add column x int check (x > 0)", "alter table a add column x int not null default 0 constraint c check (x >= 0)"):
+        code, out = run(sql + ";")
+        assert code == 1 and "1 findings" in out and "reads every row" in out and "written again" not in out, (sql, out)
+
+
+def test_a_plain_default_is_not_called_a_function():
+    for sql in ("alter table a add column x numeric(10,2) default 0::numeric(10,2)", "alter table a add column x varchar(9) not null default 'b'::character varying(9)",
+                "alter table a add column check_in date default null"):
+        code, out = run(sql + ";")
+        assert code == 0 and "0 findings" in out, (sql, out)
+    for sql in ("alter table a add column x int default my_own(1)::numeric(10,2)", "alter table a add column x text default my_own() not null"):
+        assert "does not know" in run(sql + ";")[1], sql
+
+
+def test_a_column_called_type():
+    for sql in ("alter table a alter column type set default 'x'", "alter table a alter type drop not null"):
+        code, out = run(sql + ";")
+        assert code == 0 and "0 findings" in out, (sql, out)
+    assert "reads every row" in run("alter table a alter column type set not null;")[1]
+    for sql in ("alter column type type text", "alter x set data type text", 'alter column "My Col" type text'):
+        assert "usually written again" in run(f"alter table a {sql};")[1], sql
+
+
+def test_a_comment_that_is_never_closed_stops_the_check():
+    for sql in ("select 1;\n/* look\ndrop table a;", "/* a /* b */ drop table a;"):
+        code, out = run(sql)
+        assert code == 2 and "comment" in out and "never closed" in out, (sql, out)
+
+
+def test_words_in_a_comment_do_not_change_the_answer():
+    code, out = run("-- fills `total`, was AUTO_INCREMENT, ENGINE=InnoDB before; don't use CONCURRENTLY\nalter table a add column x int;", "--sheet")
+    assert code == 0 and "1 statements read" in out and "ON_ERROR_STOP=1 -1 -c" in out, out
+    assert run("create table a (id int) engine = InnoDB;")[0] == 2
+
+
+def test_the_sheet_names_a_table_without_a_finding():
+    code, out = run("alter table orders add column x int; create index concurrently i on items (x); update stock set x = 1 where id = 1;", "--sheet")
+    assert code == 0 and "no table that exists" not in out, out
+    assert all(f"pg_total_relation_size('{t}')" in out for t in ("orders", "items", "stock")), out
+    assert "no table that exists" in run("create table n (id int); alter table n add x int;", "--sheet")[1]
+
+
+def test_the_command_on_the_sheet_takes_a_path_with_a_space():
+    with tempfile.TemporaryDirectory() as t:
+        p = pathlib.Path(t, "add x; $(y).sql")
+        p.write_text("alter table a add column x int;")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            mr.main([str(p), "--sheet"])
+    assert f"-f '{p}'" in buf.getvalue(), buf.getvalue()
+
+
+def test_no_form_of_concurrently_runs_in_a_transaction():
+    for sql in ("drop index concurrently i", "reindex index concurrently i", "reindex table concurrently a"):
+        assert mr.FAILS in run(f"begin; {sql}; commit;")[1], sql
+        code, out = run(sql + ";")
+        assert code == 0 and "0 findings" in out, (sql, out)

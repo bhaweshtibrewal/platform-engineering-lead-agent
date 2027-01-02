@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -45,6 +46,8 @@ def statements(sql: str) -> list[tuple[int, str]]:
             depth, j, keep = 1, i + 2, " "
             while j < len(sql) and depth:
                 depth, j = (depth + 1, j + 2) if sql[j:j + 2] == "/*" else (depth - 1, j + 2) if sql[j:j + 2] == "*/" else (depth, j + 1)
+            if depth:
+                raise Stop(f"line {line}: a comment is opened and never closed.")
         elif c in "'\"":
             escaped = c == "'" and re.search(r"(?:^|\W)[eE]$", sql[max(0, i - 2):i])
             while j < len(sql):
@@ -101,6 +104,27 @@ def parts(body: str) -> list[str]:
     return out + [cur.strip()]
 
 
+def outside(s: str) -> str:
+    """The statement with everything inside brackets left out. Strings are empty already."""
+    out, depth, q = [], 0, False
+    for c in s:
+        if c == '"':
+            q = not q
+        elif not q and c in "()":
+            depth += 1 if c == "(" else -1
+            out.append(c if depth == (c == "(") else "")
+            continue
+        if not depth:
+            out.append(c)
+    return "".join(out)
+
+
+def every_row(s: str) -> bool:
+    """No WHERE of its own, or one that is always true. A WHERE inside a subquery limits the subquery only."""
+    where = re.search(r"\bWHERE\b(.*)", outside(s), re.I)
+    return not where or bool(re.match(r" ?(?:TRUE|1 ?= ?1) ?(?:RETURNING\b|$)", where[1], re.I))
+
+
 def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
     """Findings (what, why, safer way, table) for one statement, and whether this script knows the statement."""
     bare = re.sub(r"'(?:[^']|'')*'", "''", stmt)
@@ -110,6 +134,9 @@ def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
 
     def key(n):
         return n.replace('"', "").lower().removeprefix("public.")
+
+    def listed(names):
+        return [n[1] for x in parts(names) if (n := re.match(rf"(?:ONLY )?{NAME}", x, re.I))]
 
     if m := re.match(rf"CREATE (?:UNLOGGED )?TABLE (?:IF NOT EXISTS )?{NAME}", s, re.I):
         new.add(key(m[1]))
@@ -124,26 +151,34 @@ def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
     if re.match(r"SET (?:LOCAL |SESSION )?(?:LOCK_TIMEOUT|STATEMENT_TIMEOUT)\b", u):
         state["timeout"] |= "LOCK_TIMEOUT" in u
         return f, True
+    if state["open"] and (m := re.match(r"(DROP INDEX|REINDEX)\b(?: \([^()]*\))?(?: \w+)? CONCURRENTLY\b", u)):
+        f.append((FAILS, f"{m[1]} CONCURRENTLY cannot run inside a transaction", "Put it in a file of its own with no BEGIN. Many migration tools add BEGIN: look for their switch.", ""))
+        return f, True
     if m := re.match(rf"CREATE (?:UNIQUE )?INDEX (CONCURRENTLY )?(?:IF NOT EXISTS )?(?:{NAME} )?ON (?:ONLY )?{NAME}", s, re.I):
         t = m[3]
+        if key(t) not in new:
+            state["touched"].append(t)
         if m[1] and state["open"]:
             f.append((FAILS, "CREATE INDEX CONCURRENTLY cannot run inside a transaction", "Put it in a file of its own with no BEGIN. Many migration tools add BEGIN: look for their switch.", t))
         elif not m[1] and key(t) not in new:
             f.append((STOP_WRITES, f"building the index on {t} blocks every insert and update until it is ready", "CREATE INDEX CONCURRENTLY, in a file of its own outside a transaction.", t))
         return f, True
-    if m := re.match(rf"DROP (TABLE|SCHEMA|MATERIALIZED VIEW) (?:IF EXISTS )?{NAME}", s, re.I):
-        if m[1].upper() != "MATERIALIZED VIEW":
-            f.append((GONE, f"{m[2]} and its rows are gone. A rollback file brings back the shape, not the rows", "Rename it, wait two weeks, then drop it after a backup you have restored once.", m[2]))
+    if m := re.match(rf"DROP (TABLE|SCHEMA|MATERIALIZED VIEW) (?:IF EXISTS )?(?={NAME})(.*)", s, re.I):
+        for n in listed(m[3]) if m[1].upper() != "MATERIALIZED VIEW" else []:
+            f.append((GONE, f"{n} and its rows are gone. A rollback file brings back the shape, not the rows", "Rename it, wait two weeks, then drop it after a backup you have restored once.", n))
         return f, True
-    if m := re.match(rf"TRUNCATE (?:TABLE )?(?:ONLY )?{NAME}", s, re.I):
-        f.append((GONE, f"every row of {m[1]} is gone", "Take a backup first and restore it once somewhere else.", m[1]))
+    if m := re.match(rf"TRUNCATE (?:TABLE )?(?=(?:ONLY )?{NAME})(.*)", s, re.I):
+        for n in listed(m[2]):
+            f.append((GONE, f"every row of {n} is gone", "Take a backup first and restore it once somewhere else.", n))
         return f, True
     if m := re.match(rf"DROP INDEX (CONCURRENTLY )?(?:IF EXISTS )?{NAME}", s, re.I):
         if not m[1]:
             f.append((STOP_ALL, "dropping an index locks its table", "DROP INDEX CONCURRENTLY, outside a transaction.", ""))
         return f, True
     if m := re.match(rf"(DELETE FROM|UPDATE) (?:ONLY )?{NAME}", s, re.I):
-        if key(m[2]) not in new and not re.search(r"\bWHERE\b", u):
+        if key(m[2]) not in new:
+            state["touched"].append(m[2])
+        if key(m[2]) not in new and every_row(s):
             gone = m[1].upper() != "UPDATE"
             f.append((GONE if gone else STOP_WRITES, f"{'deletes' if gone else 'changes'} every row of {m[2]} in one go" + ("" if gone else ". Each row stays locked until the end"),
                       "Do it in batches of a few thousand rows by id, each its own transaction, outside the migration.", m[2]))
@@ -156,6 +191,7 @@ def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
         t, known = m[1], True
         if key(t) in new:
             return f, True
+        state["touched"].append(t)
         for a in parts(m[2]):
             A = a.upper()
             state["strong"] = True
@@ -182,21 +218,24 @@ def look(stmt: str, new: set[str], state: dict) -> tuple[list[tuple], bool]:
                 col = re.match(rf"ADD (?:COLUMN )?(?:IF NOT EXISTS )?{NAME}", a, re.I)
                 name = col[1] if col else "the column"
                 default = re.search(r"\bDEFAULT\b(.*)", a, re.I)
+                value = re.sub(r"(?i)\b(?:CHECK|REFERENCES|CONSTRAINT|NOT NULL|UNIQUE|PRIMARY KEY)\b.*|:: ?(?:character varying|bit varying|\w+) ?\([\d, ]*\)", "", default[1]) if default else ""
                 if re.search(VOLATILE, a, re.I) or re.search(r"\b(?:SMALL|BIG)?SERIAL\d?\b|\bGENERATED\b.*\b(?:STORED|IDENTITY)\b", A):
                     f.append((STOP_ALL, f"every row of {t} is written again, because {name} gets its own value per row", "Add the column without a default, set the default for new rows, fill the old rows in batches.", t))
-                elif default and re.search(r"\w+\s*\(", default[1]) and not re.search(FIXED, default[1], re.I):
+                elif re.search(r"\w ?\(", value) and not re.search(FIXED, value, re.I):
                     f.append((STOP_ALL, f"the default of {name} calls a function this script does not know. If it is volatile, every row of {t} is written again", "Look it up: select provolatile from pg_proc. v means volatile.", t))
                 if "NOT NULL" in A and not default and not re.search(r"SERIAL|GENERATED", A):
                     f.append((FAILS, f"{name} is NOT NULL and has no default, so it fails as soon as {t} has one row", "Add it as nullable, fill it, then make it NOT NULL in a later file.", t))
                 if re.search(r"\bUNIQUE\b|\bPRIMARY KEY\b", A):
                     f.append((STOP_ALL, f"builds an index on {t} while nobody can read it", "Add the column, CREATE UNIQUE INDEX CONCURRENTLY, then ADD CONSTRAINT ... USING INDEX.", t))
+                if re.search(r"\bCHECK ?\(", A):
+                    f.append((STOP_ALL, f"the check on {name} reads every row of {t} while nobody else can", "Add the column first, then ADD CONSTRAINT ... CHECK (...) NOT VALID. VALIDATE CONSTRAINT in the next file.", t))
                 if re.search(r"\bREFERENCES\b", A) and default:
                     f.append((STOP_WRITES, f"the new foreign key in {name} checks every row", "Add the column first, the constraint as NOT VALID after it.", t))
             elif re.match(r"DROP (?:COLUMN )?(?!CONSTRAINT|EXPRESSION|IDENTITY)", A) and not A.startswith("DROP CONSTRAINT"):
                 f.append((GONE, f"a column of {t} is gone with what was in it. Running code that reads it breaks", "Ship code that no longer reads it, wait, back up, then drop.", t))
             elif A.startswith("DROP CONSTRAINT"):
                 pass
-            elif re.match(r"ALTER .*\bTYPE\b", A):
+            elif re.match(r'ALTER (?:"[^"]+"|\w+) (?:SET DATA )?TYPE\b', re.sub(r"^ALTER COLUMN ", "ALTER ", A)):
                 f.append((STOP_ALL, f"every row of {t} is usually written again and its indexes are built again. varchar to text is the common case without a rewrite", "Add a new column, fill it in batches, switch the code, drop the old one later.", t))
             elif re.search(r"\bSET NOT NULL\b", A):
                 f.append((STOP_ALL, f"reads every row of {t} while nobody else can", "ADD CONSTRAINT ... CHECK (col IS NOT NULL) NOT VALID, VALIDATE it in the next file, then SET NOT NULL skips the check.", t))
@@ -219,7 +258,7 @@ def sheet(path: str, tables: list[str], found: list[tuple], outside: bool) -> st
     out += ["   select pid, now() - xact_start as open_for, left(query, 60) from pg_stat_activity where xact_start < now() - interval '1 minute';",
             "   Expect no row in the last one. An old open transaction makes your ALTER wait, and everybody else behind it.",
             "2. A backup you have restored once. Write its time here: ______",
-            f"3. Run: psql -X -v ON_ERROR_STOP=1 {'' if outside else '-1 '}-c \"set lock_timeout = '3s'\" -f {path}",
+            f"3. Run: psql -X -v ON_ERROR_STOP=1 {'' if outside else '-1 '}-c \"set lock_timeout = '3s'\" -f {shlex.quote(path)}",
             "   It gives up after 3 seconds of waiting instead of stopping the app. Then try again at a quieter time.",
             "4. Check after: the app's own first page, one write, the error log for five minutes."]
     lost = [w for w, *_ in found if w == GONE]
@@ -240,16 +279,16 @@ def main(argv=None) -> int:
                 raise Stop("file not found.")
             raw = p.read_bytes()
             sql = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", "replace")
-            if re.search(r"\bAUTO_INCREMENT\b|\bENGINE\s*=|\bAUTOINCREMENT\b|\bIDENTITY\s*\(\d|^\s*GO\s*$|`", re.sub(r"'(?:[^']|'')*'", "", sql), re.I | re.M):
-                raise Stop("this looks like MySQL, SQLite or SQL Server. The rules here are for PostgreSQL only.")
             todo = statements(sql)
             if not todo:
                 raise Stop("no SQL statement in it.")
+            if re.search(r"\bAUTO_INCREMENT\b|\bENGINE\s*=|\bAUTOINCREMENT\b|\bIDENTITY\s*\(\d|^\s*GO\s*$|`", re.sub(r"'(?:[^']|'')*'", "", "\n".join(s for _, s in todo)), re.I | re.M):
+                raise Stop("this looks like MySQL, SQLite or SQL Server. The rules here are for PostgreSQL only.")
         except Stop as e:
             print(f"NOTHING CHECKED in {name}: {e}")
             worst = 2
             continue
-        state = {"open": False, "timeout": False, "strong": False, "not_valid": set()}
+        state = {"open": False, "timeout": False, "strong": False, "not_valid": set(), "touched": []}
         found, unknown, tables = [], [], []
         for line, s in todo:
             f, known = look(s, new, state)
@@ -267,7 +306,8 @@ def main(argv=None) -> int:
         for line, s in unknown:
             print(f"  NOT JUDGED line {line}: {s}")
         if a.sheet:
-            print(sheet(name, tables, found, "CONCURRENTLY" in sql.upper()))
+            tables = list(dict.fromkeys(tables + state["touched"]))
+            print(sheet(name, tables, found, any("CONCURRENTLY" in s.upper() for _, s in todo)))
         if found or unknown:
             worst = max(worst, 1)
     return worst

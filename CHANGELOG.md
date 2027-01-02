@@ -2,6 +2,18 @@
 
 All notable changes to Platform Engineering Lead are listed here. Versions follow semantic versioning.
 
+## v0.5.3
+
+- An UPDATE or DELETE whose only WHERE sits inside a subquery now counts as touching every row. So does `WHERE true`. Before, both passed without a finding.
+- `DROP TABLE a, b` and `TRUNCATE a, b` now name every table. Before, only the first one was named.
+- A comment that is never closed now stops the check. Before, everything after it was skipped without a word.
+- A CHECK on a new column is now a finding, because PostgreSQL reads every row for it. Checked on a real PostgreSQL.
+- DROP INDEX CONCURRENTLY and REINDEX CONCURRENTLY inside a transaction are now marked WILL FAIL.
+- A column called `type` and a default with a cast such as `0::numeric(10,2)` no longer give a false finding.
+- Words in a comment no longer change the answer: a backtick made the script refuse the file as MySQL. The word CONCURRENTLY took the single transaction out of the command on the apply sheet.
+- The apply sheet now lists the tables of changes without a finding. Before, it said that no existing table was touched.
+- The command on the apply sheet now works for a path with a space.
+
 ## v0.5.2
 
 - The public text no longer names specific AI tools: it says any AI assistant or agent.
